@@ -331,7 +331,17 @@ internal class ArrayFormatHandler<T> : ArrayFormatHandler
             return;
         }
 
-        ulong pointer = EnqueueList(writer, type, context, list);
+        object[] objects = new object[list.Count];
+        for (int i = 0; i < list.Count; i++)
+        {
+            objects[i] = list[i]!;
+        }
+
+        // Havok turns the item index into {u16 size, u16 offset from this field} on load through the PTCH entry; without
+        // the entry the field keeps the raw index and the engine reads garbage (Elden Ring crashed on every written
+        // hknp shape). The data goes right after the owning object so that the offset is small and positive.
+        ulong pointer = context.EnqueueInline(type.SubType!, writer.Position, objects, list);
+        context.RegisterPatch(type, writer.Position);
         writer.WriteUInt32((uint)pointer);
     }
 
