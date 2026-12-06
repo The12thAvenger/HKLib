@@ -43,6 +43,32 @@ public class BinarySerializeContext
         return Enqueue(type, IndexItem.ItemKind.Array, position, objects, referenceKey);
     }
 
+    private readonly List<IndexItem> _inline = new();
+
+    /// <summary>
+    /// Enqueues the elements of an <c>hkRelArray</c>. Havok resolves such a field on load into a 16-bit offset relative
+    /// to the field itself, so its data must follow the owning object closely: the item is written right after the item
+    /// being written now (<see cref="WriteInlineItems" />), as Havok's own writer lays it out.
+    /// </summary>
+    public ulong EnqueueInline(HavokType type, long position, object[] objects, object referenceKey)
+    {
+        int before = _items.Count;
+        ulong pointer = Enqueue(type, IndexItem.ItemKind.Array, position, objects, referenceKey);
+        if (_items.Count > before) _inline.Add(_items[(int)pointer]);
+        return pointer;
+    }
+
+    /// <summary>Writes the pending <see cref="EnqueueInline" /> items at the writer's position.</summary>
+    public void WriteInlineItems(Util.HavokBinaryWriter writer)
+    {
+        while (_inline.Count > 0)
+        {
+            IndexItem[] pending = _inline.ToArray();
+            _inline.Clear();
+            foreach (IndexItem item in pending) item.WriteObjects(writer, this);
+        }
+    }
+
     private ulong Enqueue(HavokType type, IndexItem.ItemKind kind, long position, object[] objects, object referenceKey)
     {
         if (!_typeCheck.Contains(type)) GetTypesForWrite(type);

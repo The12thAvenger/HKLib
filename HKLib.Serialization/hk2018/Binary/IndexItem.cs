@@ -53,8 +53,13 @@ public class IndexItem
         return Objects;
     }
 
+    /// <summary>Whether the item's data has been written (items written inline after their owner are skipped later).</summary>
+    public bool Written { get; private set; }
+
     public void WriteObjects(HavokBinaryWriter writer, BinarySerializeContext context)
     {
+        if (Written) return;
+        Written = true;
         writer.Pad(AlignmentOverride ?? Type.Alignment);
         Offset = writer.Position;
         if (Objects is null || Objects.Length == 0) throw new InvalidOperationException("Objects haven't been set");
@@ -63,5 +68,8 @@ public class IndexItem
         {
             FormatHandler.Write(writer, Type, obj, context);
         }
+
+        // hkRelArray data follows its owner directly (see BinarySerializeContext.EnqueueInline).
+        context.WriteInlineItems(writer);
     }
 }
